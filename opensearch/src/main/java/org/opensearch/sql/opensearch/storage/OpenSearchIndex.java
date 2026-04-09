@@ -291,6 +291,39 @@ public class OpenSearchIndex extends AbstractOpenSearchTable {
       }
       return new OpenSearchEvalOperator(visitChild(node, context), node.getExpressions(), nc.get());
     }
+
+    @Override
+    public PhysicalPlan visitFieldProfile(
+        org.opensearch.sql.planner.logical.LogicalFieldProfile node,
+        OpenSearchIndexScan context) {
+      PhysicalPlan child = visitChild(node, context);
+
+      // Extract index name from child scan operator
+      org.opensearch.sql.opensearch.request.OpenSearchRequest.IndexName indexName = null;
+      if (child instanceof org.opensearch.sql.opensearch.storage.scan.OpenSearchIndexScan) {
+        org.opensearch.sql.opensearch.storage.scan.OpenSearchIndexScan scan =
+            (org.opensearch.sql.opensearch.storage.scan.OpenSearchIndexScan) child;
+        org.opensearch.sql.opensearch.request.OpenSearchRequest request = scan.getRequest();
+
+        // Extract index name from request
+        if (request instanceof org.opensearch.sql.opensearch.request.OpenSearchQueryRequest) {
+          indexName = ((org.opensearch.sql.opensearch.request.OpenSearchQueryRequest) request)
+              .getIndexName();
+        }
+      }
+
+      if (indexName == null) {
+        throw new IllegalArgumentException(
+            "Field profile requires a table scan with index name");
+      }
+
+      return new org.opensearch.sql.opensearch.planner.physical.FieldProfileOperator(
+          child,
+          node.getFields(),
+          node.getOptions(),
+          client,
+          indexName);
+    }
   }
 
   public OpenSearchRequestBuilder createRequestBuilder() {

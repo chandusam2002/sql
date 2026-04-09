@@ -36,7 +36,7 @@ public class OpenSearchIndexScan extends TableScanOperator implements Serializab
   private OpenSearchClient client;
 
   /** Search request. */
-  @EqualsAndHashCode.Include @ToString.Include private OpenSearchRequest request;
+  @EqualsAndHashCode.Include @ToString.Include @lombok.Getter private OpenSearchRequest request;
 
   /** Largest number of rows allowed in the response. */
   @EqualsAndHashCode.Include @ToString.Include private int maxResponseSize;
