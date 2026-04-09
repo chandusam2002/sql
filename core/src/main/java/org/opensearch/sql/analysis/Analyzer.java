@@ -69,6 +69,7 @@ import org.opensearch.sql.ast.tree.CloseCursor;
 import org.opensearch.sql.ast.tree.Convert;
 import org.opensearch.sql.ast.tree.Dedupe;
 import org.opensearch.sql.ast.tree.Eval;
+import org.opensearch.sql.ast.tree.FieldProfile;
 import org.opensearch.sql.ast.tree.Expand;
 import org.opensearch.sql.ast.tree.FetchCursor;
 import org.opensearch.sql.ast.tree.FillNull;
@@ -132,6 +133,7 @@ import org.opensearch.sql.planner.logical.LogicalAggregation;
 import org.opensearch.sql.planner.logical.LogicalCloseCursor;
 import org.opensearch.sql.planner.logical.LogicalDedupe;
 import org.opensearch.sql.planner.logical.LogicalEval;
+import org.opensearch.sql.planner.logical.LogicalFieldProfile;
 import org.opensearch.sql.planner.logical.LogicalFetchCursor;
 import org.opensearch.sql.planner.logical.LogicalFilter;
 import org.opensearch.sql.planner.logical.LogicalLimit;
@@ -650,6 +652,40 @@ public class Analyzer extends AbstractNodeVisitor<LogicalPlan, AnalysisContext> 
         allowedDuplication,
         keepEmpty,
         consecutive);
+  }
+
+  /**
+   * Build {@link LogicalFieldProfile} from AST {@link FieldProfile}.
+   *
+   * @param node    FieldProfile AST node
+   * @param context Analysis context
+   * @return        LogicalFieldProfile node
+   */
+  public LogicalPlan visitFieldProfile(FieldProfile node, AnalysisContext context) {
+    LogicalPlan child = node.getChild().get(0).accept(this, context);
+
+    // Convert options from Argument list to Map<String, LiteralExpression>
+    java.util.Map<String, org.opensearch.sql.expression.LiteralExpression> optionsMap =
+        new java.util.HashMap<>();
+
+    for (Argument option : node.getOptions()) {
+      String optionName = option.getArgName();
+      Literal optionValue = option.getValue();
+
+      // Convert AST Literal to LiteralExpression
+      org.opensearch.sql.expression.LiteralExpression literalExpr =
+          (org.opensearch.sql.expression.LiteralExpression)
+              expressionAnalyzer.analyze(optionValue, context);
+
+      optionsMap.put(optionName, literalExpr);
+    }
+
+    return new LogicalFieldProfile(
+        child,
+        node.getFields().stream()
+            .map(f -> expressionAnalyzer.analyze(f, context))
+            .collect(Collectors.toList()),
+        optionsMap);
   }
 
   /** Logical head is identical to {@link LogicalLimit}. */
