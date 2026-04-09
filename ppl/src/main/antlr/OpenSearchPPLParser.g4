@@ -94,6 +94,7 @@ commands
    | replaceCommand
    | mvcombineCommand
    | fieldformatCommand
+   | fieldprofileCommand
    | nomvCommand
    | graphLookupCommand
    ;
@@ -114,6 +115,7 @@ commandName
    | SORT
    | EVAL
    | FIELDFORMAT
+   | FIELDPROFILE
    | HEAD
    | BIN
    | TOP
@@ -374,6 +376,17 @@ evalCommand
 
 fieldformatCommand
    : FIELDFORMAT fieldFormatEvalClause (COMMA fieldFormatEvalClause)*
+   ;
+
+fieldprofileCommand
+   : FIELDPROFILE fieldprofileOption* fieldList
+   ;
+
+fieldprofileOption
+   : TOP EQUAL topN = integerLiteral
+   | PERCENTILES EQUAL percentiles = stringLiteral
+   | MAX_FIELDS EQUAL maxFields = integerLiteral
+   | SAMPLE EQUAL sampleSize = integerLiteral
    ;
 
 headCommand

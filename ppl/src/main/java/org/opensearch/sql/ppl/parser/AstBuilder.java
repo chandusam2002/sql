@@ -16,6 +16,7 @@ import static org.opensearch.sql.ppl.antlr.parser.OpenSearchPPLParser.DescribeCo
 import static org.opensearch.sql.ppl.antlr.parser.OpenSearchPPLParser.DynamicSourceClauseContext;
 import static org.opensearch.sql.ppl.antlr.parser.OpenSearchPPLParser.EvalCommandContext;
 import static org.opensearch.sql.ppl.antlr.parser.OpenSearchPPLParser.FieldformatCommandContext;
+import static org.opensearch.sql.ppl.antlr.parser.OpenSearchPPLParser.FieldprofileCommandContext;
 import static org.opensearch.sql.ppl.antlr.parser.OpenSearchPPLParser.FieldsCommandContext;
 import static org.opensearch.sql.ppl.antlr.parser.OpenSearchPPLParser.HeadCommandContext;
 import static org.opensearch.sql.ppl.antlr.parser.OpenSearchPPLParser.RenameCommandContext;
@@ -84,6 +85,7 @@ import org.opensearch.sql.ast.tree.DescribeRelation;
 import org.opensearch.sql.ast.tree.Eval;
 import org.opensearch.sql.ast.tree.Expand;
 import org.opensearch.sql.ast.tree.FillNull;
+import org.opensearch.sql.ast.tree.FieldProfile;
 import org.opensearch.sql.ast.tree.Filter;
 import org.opensearch.sql.ast.tree.Flatten;
 import org.opensearch.sql.ast.tree.GraphLookup;
@@ -838,6 +840,39 @@ public class AstBuilder extends OpenSearchPPLParserBaseVisitor<UnresolvedPlan> {
                 .collect(Collectors.toList()));
 
     return eval;
+  }
+
+  /** FieldProfile command visitor. */
+  @Override
+  public UnresolvedPlan visitFieldprofileCommand(FieldprofileCommandContext ctx) {
+    List<Argument> options = new ArrayList<>();
+
+    // Process fieldprofile options (top, percentiles, max_fields, sample)
+    if (ctx.fieldprofileOption() != null) {
+      for (var optionCtx : ctx.fieldprofileOption()) {
+        if (optionCtx.topN != null) {
+          options.add(
+              new Argument("top", new Literal(Integer.parseInt(optionCtx.topN.getText()), DataType.INTEGER)));
+        } else if (optionCtx.percentiles != null) {
+          // Remove quotes from string literal
+          String percentilesValue = optionCtx.percentiles.getText();
+          percentilesValue = percentilesValue.substring(1, percentilesValue.length() - 1);
+          options.add(new Argument("percentiles", new Literal(percentilesValue, DataType.STRING)));
+        } else if (optionCtx.maxFields != null) {
+          options.add(
+              new Argument(
+                  "max_fields",
+                  new Literal(Integer.parseInt(optionCtx.maxFields.getText()), DataType.INTEGER)));
+        } else if (optionCtx.sampleSize != null) {
+          options.add(
+              new Argument(
+                  "sample",
+                  new Literal(Integer.parseInt(optionCtx.sampleSize.getText()), DataType.INTEGER)));
+        }
+      }
+    }
+
+    return new FieldProfile(options, getFieldList(ctx.fieldList()));
   }
 
   private List<UnresolvedExpression> getGroupByList(ByClauseContext ctx) {
